@@ -39,6 +39,12 @@ interface TimeSlot {
   wagons: number;
   status: 'scheduled' | 'in-progress' | 'completed';
   assignedWagons?: string[];
+  roadDispatch?: {
+    quantity: number;
+    railCost: number;
+    roadCost: number;
+    note: string;
+  };
 }
 
 interface Order {
@@ -71,6 +77,19 @@ interface Wagon {
   utilization: number;
 }
 
+interface RoadShipment {
+  id: string;
+  orderId: string;
+  customer: string;
+  material: string;
+  quantity: number;
+  timeSlot: string;
+  loadingPointId: string;
+  status: 'queued' | 'dispatched';
+  costs: { railCost: number; roadCost: number };
+  note: string;
+}
+
 interface AssignmentExplanation {
   loadingPointId: string;
   timeSlot: string;
@@ -82,6 +101,14 @@ interface AssignmentExplanation {
     utilization: number;
   };
 }
+
+// Simple cost model for rail vs road decisioning
+const COST_MODEL = {
+  railFixedPerWagon: 4000, // fixed handling + formation cost per additional wagon (arbitrary units)
+  railVariablePerTon: 12,  // variable cost per ton loaded in that wagon
+  roadPerTon: 45,          // consolidated LTL road cost per ton for small remainders
+  smallLeftoverTonnage: 25 // threshold under which road is favored if cheaper
+};
 
 // Loading points with actual Bokaro Steel Plant coordinates
 const LOADING_POINTS: LoadingPoint[] = [
@@ -175,6 +202,7 @@ const SteelPulseAIDashboard = () => {
   const [isAssigningWagons, setIsAssigningWagons] = useState(false);
   const [assignmentExplanations, setAssignmentExplanations] = useState<AssignmentExplanation[]>([]);
   const [mapView, setMapView] = useState<'overview' | 'detailed'>('overview');
+  const [roadShipments, setRoadShipments] = useState<RoadShipment[]>([]);
 
   // Initialize data
   useEffect(() => {
@@ -330,17 +358,20 @@ const SteelPulseAIDashboard = () => {
     
     setTimeout(() => {
       const updatedWagons = [...wagons];
+      const roadShipmentsAccumulator: RoadShipment[] = [];
       const updatedLoadingPoints = loadingPoints.map(lp => {
         const updatedSchedule = lp.schedule.map(slot => {
           // Find compatible wagons for this material and time slot
-          const compatibleWagons = updatedWagons.filter(wagon => 
+          const availableCompatible = updatedWagons.filter(wagon => 
             wagon.status === 'empty' && 
             getCompatibleWagonTypes(slot.material).includes(wagon.type) &&
             !wagon.assignedTimeSlot
-          ).slice(0, slot.wagons);
+          );
 
-          // Assign these wagons
-          compatibleWagons.forEach(wagon => {
+          const initiallyAssigned = availableCompatible.slice(0, slot.wagons);
+
+          // Assign initial wagons
+          initiallyAssigned.forEach(wagon => {
             wagon.status = 'loading';
             wagon.assignedOrder = slot.orderId;
             wagon.assignedTimeSlot = slot.startTime;
@@ -349,9 +380,118 @@ const SteelPulseAIDashboard = () => {
             wagon.location = 'loading_point';
           });
 
+          const assignedIds = initiallyAssigned.map(w => w.id);
+          let coveredCapacity = initiallyAssigned.reduce((sum, w) => sum + w.capacity, 0);
+          let remainingQty = Math.max(0, slot.quantity - coveredCapacity);
+          let roadDispatch: TimeSlot['roadDispatch'] | undefined;
+
+          if (remainingQty > 0) {
+            // Check if we should add one more wagon or send residual by road
+            const extraCandidates = updatedWagons.filter(wagon => 
+              wagon.status === 'empty' && 
+              getCompatibleWagonTypes(slot.material).includes(wagon.type) &&
+              !wagon.assignedTimeSlot &&
+              !assignedIds.includes(wagon.id)
+            );
+
+            const assumedRailLoad = Math.min(remainingQty, extraCandidates[0]?.capacity || remainingQty);
+            const railCostForOne = COST_MODEL.railFixedPerWagon + COST_MODEL.railVariablePerTon * assumedRailLoad;
+            const roadCost = COST_MODEL.roadPerTon * remainingQty;
+            const smallLeftover = remainingQty <= COST_MODEL.smallLeftoverTonnage;
+
+            if (smallLeftover && (roadCost < railCostForOne || extraCandidates.length === 0)) {
+              // Route remaining quantity via road
+              roadDispatch = {
+                quantity: remainingQty,
+                railCost: Math.round(railCostForOne),
+                roadCost: Math.round(roadCost),
+                note: 'Residual load routed via road as it is cheaper than adding a rail wagon.'
+              };
+
+              roadShipmentsAccumulator.push({
+                id: `${slot.orderId}-${slot.startTime}-road`,
+                orderId: slot.orderId,
+                customer: (orders.find(o => o.id === slot.orderId)?.customer) || 'Customer',
+                material: slot.material,
+                quantity: remainingQty,
+                timeSlot: slot.startTime,
+                loadingPointId: lp.id,
+                status: 'queued',
+                costs: { railCost: Math.round(railCostForOne), roadCost: Math.round(roadCost) },
+                note: 'Queued in Roads Dispatch DB'
+              });
+
+              // Do not assign extra wagon; remainder is handled by road
+              remainingQty = 0;
+            } else if (extraCandidates.length > 0) {
+              // Assign one additional wagon to cover the remainder
+              const extra = extraCandidates[0];
+              extra.status = 'loading';
+              extra.assignedOrder = slot.orderId;
+              extra.assignedTimeSlot = slot.startTime;
+              extra.loadingPoint = lp.id;
+              extra.materialType = slot.material;
+              extra.location = 'loading_point';
+              assignedIds.push(extra.id);
+              coveredCapacity += extra.capacity;
+              remainingQty = Math.max(0, slot.quantity - coveredCapacity);
+
+              // If there is still a tiny remainder even after adding, send that tiny bit by road
+              if (remainingQty > 0 && remainingQty <= COST_MODEL.smallLeftoverTonnage) {
+                const railCostSecond = COST_MODEL.railFixedPerWagon + COST_MODEL.railVariablePerTon * remainingQty;
+                const roadCostSecond = COST_MODEL.roadPerTon * remainingQty;
+                if (roadCostSecond < railCostSecond) {
+                  roadDispatch = {
+                    quantity: remainingQty,
+                    railCost: Math.round(railCostSecond),
+                    roadCost: Math.round(roadCostSecond),
+                    note: 'Final residual routed via road to avoid underutilized wagon.'
+                  };
+                  roadShipmentsAccumulator.push({
+                    id: `${slot.orderId}-${slot.startTime}-road-final`,
+                    orderId: slot.orderId,
+                    customer: (orders.find(o => o.id === slot.orderId)?.customer) || 'Customer',
+                    material: slot.material,
+                    quantity: remainingQty,
+                    timeSlot: slot.startTime,
+                    loadingPointId: lp.id,
+                    status: 'queued',
+                    costs: { railCost: Math.round(railCostSecond), roadCost: Math.round(roadCostSecond) },
+                    note: 'Queued in Roads Dispatch DB'
+                  });
+                  remainingQty = 0;
+                }
+              }
+            } else {
+              // No extra wagons available; if small leftover, route by road
+              if (smallLeftover) {
+                roadDispatch = {
+                  quantity: remainingQty,
+                  railCost: Math.round(COST_MODEL.railFixedPerWagon + COST_MODEL.railVariablePerTon * remainingQty),
+                  roadCost: Math.round(roadCost),
+                  note: 'No compatible wagons available; routing small remainder via road.'
+                };
+                roadShipmentsAccumulator.push({
+                  id: `${slot.orderId}-${slot.startTime}-road-unavail`,
+                  orderId: slot.orderId,
+                  customer: (orders.find(o => o.id === slot.orderId)?.customer) || 'Customer',
+                  material: slot.material,
+                  quantity: remainingQty,
+                  timeSlot: slot.startTime,
+                  loadingPointId: lp.id,
+                  status: 'queued',
+                  costs: { railCost: Math.round(COST_MODEL.railFixedPerWagon + COST_MODEL.railVariablePerTon * remainingQty), roadCost: Math.round(roadCost) },
+                  note: 'Queued in Roads Dispatch DB'
+                });
+                remainingQty = 0;
+              }
+            }
+          }
+
           return {
             ...slot,
-            assignedWagons: compatibleWagons.map(w => w.id)
+            assignedWagons: assignedIds,
+            roadDispatch
           };
         });
 
@@ -363,6 +503,9 @@ const SteelPulseAIDashboard = () => {
 
       setWagons(updatedWagons);
       setLoadingPoints(updatedLoadingPoints);
+      if (roadShipmentsAccumulator.length > 0) {
+        setRoadShipments(prev => [...prev, ...roadShipmentsAccumulator]);
+      }
       setIsAssigningWagons(false);
     }, 2000);
   };
@@ -525,7 +668,7 @@ const SteelPulseAIDashboard = () => {
           
           {/* Removed deprecated Static Map overlay; using interactive Leaflet map above */}
 
-          <div className="mt-4 grid grid-cols-3 gap-4">
+          <div className="mt-4 grid grid-cols-4 gap-4">
             <div className="text-center p-3 bg-gray-700/50 rounded">
               <div className="text-green-400 text-2xl font-bold">
                 {loadingPoints.filter(lp => lp.status === 'loading').length}
@@ -543,6 +686,12 @@ const SteelPulseAIDashboard = () => {
                 {wagons.filter(w => w.status === 'loading' || w.status === 'loaded').length}
               </div>
               <div className="text-gray-400 text-sm">Assigned Wagons</div>
+            </div>
+            <div className="text-center p-3 bg-gray-700/50 rounded">
+              <div className="text-amber-400 text-2xl font-bold">
+                {roadShipments.length}
+              </div>
+              <div className="text-gray-400 text-sm">Road Dispatches</div>
             </div>
           </div>
         </div>
@@ -657,6 +806,12 @@ const SteelPulseAIDashboard = () => {
                           {slot.assignedWagons?.length || 0}/{slot.wagons} assigned
                         </span>
                       </div>
+                      {slot.roadDispatch && (
+                        <div className="mt-2 bg-amber-600/20 border border-amber-500 text-amber-300 rounded px-2 py-1 text-xs flex items-center justify-between">
+                          <span>Road Dispatch: {slot.roadDispatch.quantity}t</span>
+                          <span className="font-bold">→ ROAD</span>
+                        </div>
+                      )}
                       {slot.assignedWagons && slot.assignedWagons.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-2">
                           {slot.assignedWagons.map(wagonId => {
@@ -718,6 +873,9 @@ const SteelPulseAIDashboard = () => {
                           <div className="text-gray-400 text-xs mt-1">
                             {schedule.assignedWagons?.length || 0}/{schedule.wagons} wagons
                           </div>
+                          {schedule.roadDispatch && (
+                            <div className="mt-1 text-[10px] text-amber-300 font-semibold">ROAD {schedule.roadDispatch.quantity}t</div>
+                          )}
                           {schedule.assignedWagons && schedule.assignedWagons.length > 0 && (
                             <div className="flex flex-wrap gap-1 mt-1">
                               {schedule.assignedWagons.slice(0, 2).map(wagonId => {
@@ -791,6 +949,15 @@ const SteelPulseAIDashboard = () => {
                           {details.schedule.assignedWagons?.length || 0} / {details.schedule.wagons}
                         </span>
                       </div>
+                    {details.schedule.roadDispatch && (
+                      <div className="p-3 rounded bg-amber-600/20 border border-amber-500 text-amber-200">
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold">Road Dispatch</span>
+                          <span className="text-xs">→ Roads DB</span>
+                        </div>
+                        <div className="text-sm mt-1">{details.schedule.roadDispatch.quantity} tons</div>
+                      </div>
+                    )}
                     </div>
                   );
                 })()}
@@ -929,6 +1096,26 @@ const SteelPulseAIDashboard = () => {
                               ⚠️ Additional {details.schedule.wagons - (details.schedule.assignedWagons?.length || 0)} wagons needed
                             </div>
                           )}
+                          {details.schedule.roadDispatch && (
+                            <div className="mt-3 p-3 rounded bg-amber-700/20 border border-amber-500">
+                              <div className="font-bold text-amber-300 mb-1">Road Routing Decision</div>
+                              <div className="grid grid-cols-3 gap-2 text-xs">
+                                <div>
+                                  <div className="text-gray-400">Residual Qty</div>
+                                  <div className="text-amber-300">{details.schedule.roadDispatch.quantity}t</div>
+                                </div>
+                                <div>
+                                  <div className="text-gray-400">Rail Cost</div>
+                                  <div className="text-gray-200">₹{details.schedule.roadDispatch.railCost}</div>
+                                </div>
+                                <div>
+                                  <div className="text-gray-400">Road Cost</div>
+                                  <div className="text-green-300">₹{details.schedule.roadDispatch.roadCost}</div>
+                                </div>
+                              </div>
+                              <div className="text-[11px] mt-2 text-amber-200">{details.schedule.roadDispatch.note}</div>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -939,6 +1126,43 @@ const SteelPulseAIDashboard = () => {
           </div>
         </div>
       )}
+
+      {/* Road Dispatch Queue */}
+      <div className="mt-6 bg-gray-800/50 rounded-xl border border-amber-600 p-4">
+        <h2 className="text-2xl font-bold text-amber-400 mb-4">Road Dispatch Queue ({roadShipments.length})</h2>
+        {roadShipments.length === 0 ? (
+          <div className="text-center py-6 text-gray-500">No road dispatches queued</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 max-h-80 overflow-y-auto">
+            {roadShipments.map(rs => (
+              <div key={rs.id} className="p-4 rounded-lg border-2 border-amber-500 bg-amber-900/10">
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <div className="font-bold">{rs.customer}</div>
+                    <div className="text-sm text-gray-300">{rs.material}</div>
+                  </div>
+                  <div className="px-2 py-1 rounded text-xs bg-amber-600 text-white">ROAD</div>
+                </div>
+                <div className="space-y-1 text-sm">
+                  <div className="flex justify-between">
+                    <span>Quantity:</span>
+                    <span className="text-amber-300">{rs.quantity}t</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Time Slot:</span>
+                    <span className="font-mono">{rs.timeSlot}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Rail vs Road:</span>
+                    <span className="text-xs">₹{rs.costs.railCost} → ₹{rs.costs.roadCost}</span>
+                  </div>
+                </div>
+                <div className="mt-2 text-[11px] text-gray-300">{rs.note}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Orders Queue */}
       <div className="mt-6 bg-gray-800/50 rounded-xl border border-gray-700 p-4">
