@@ -18,6 +18,7 @@ interface Order {
   orderDate: string;
   deliveryDate: string;
   category: 'raw' | 'intermediate' | 'finished';
+  destination: string;
 }
 
 interface Forecast {
@@ -290,7 +291,7 @@ function StockyardsTab({ stock }: { stock: StockItem[] }) {
   );
 }
 
-// Orders Tab Component
+// Orders Tab Component with Destination Column
 function OrdersTab({ orders }: { orders: Order[] }) {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'raw' | 'intermediate' | 'finished'>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'ready' | 'waiting'>('all');
@@ -371,6 +372,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
               <th style={{ padding: '1rem', textAlign: 'right', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Required</th>
               <th style={{ padding: '1rem', textAlign: 'right', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Available</th>
               <th style={{ padding: '1rem', textAlign: 'right', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Shortage</th>
+              <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Destination</th>
               <th style={{ padding: '1rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Priority</th>
               <th style={{ padding: '1rem', textAlign: 'center', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Status</th>
               <th style={{ padding: '1rem', textAlign: 'left', fontSize: '0.875rem', fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase' }}>Fulfillment</th>
@@ -422,6 +424,16 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                     </span>
                   )}
                 </td>
+                <td style={{ padding: '1rem' }}>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    fontSize: '0.875rem'
+                  }}>
+                    📍 {order.destination}
+                  </div>
+                </td>
                 <td style={{ padding: '1rem', textAlign: 'center' }}>
                   <span style={{
                     padding: '0.25rem 0.75rem',
@@ -433,7 +445,7 @@ function OrdersTab({ orders }: { orders: Order[] }) {
                                order.priority === 'medium' ? '#f97316' : '#fb923c',
                     color: 'white'
                   }}>
-                    {order.priority}
+                  {order.priority}
                   </span>
                 </td>
                 <td style={{ padding: '1rem', textAlign: 'center' }}>
@@ -449,6 +461,444 @@ function OrdersTab({ orders }: { orders: Order[] }) {
             ))}
           </tbody>
         </table>
+      </div>
+    </div>
+  );
+}
+
+// Order Splitting Tab Component
+function OrderSplittingTab({ orders }: { orders: Order[] }) {
+  // Split orders by transport mode
+  const roadOrders = orders.filter(order => 
+    order.destination.includes('Local') || 
+    order.priority === 'high' ||
+    order.requiredQuantity < 1000
+  );
+  
+  const rakeOrders = orders.filter(order => 
+    !roadOrders.includes(order)
+  );
+
+  const totalRoadQuantity = roadOrders.reduce((sum, order) => sum + order.requiredQuantity, 0);
+  const totalRakeQuantity = rakeOrders.reduce((sum, order) => sum + order.requiredQuantity, 0);
+
+  return (
+    <div>
+      <div style={{
+        background: 'rgba(30, 41, 59, 0.6)',
+        border: '1px solid #334155',
+        borderRadius: '1rem',
+        overflow: 'hidden',
+        marginBottom: '2rem'
+      }}>
+        <div style={{
+          padding: '1.5rem',
+          borderBottom: '1px solid #334155',
+          background: '#1e293b'
+        }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0 }}>
+            🚚 Order Splitting - Transport Allocation
+          </h2>
+          <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.875rem', color: '#94a3b8' }}>
+            Automated allocation of orders between road and rake transport based on destination, quantity, and priority
+          </p>
+        </div>
+
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: '0',
+          height: '600px'
+        }}>
+          {/* Road Transport Section */}
+          <div style={{
+            padding: '1.5rem',
+            background: 'rgba(59, 130, 246, 0.1)',
+            borderRight: '1px solid #334155',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              marginBottom: '1rem'
+            }}>
+              <div style={{
+                width: '3rem',
+                height: '3rem',
+                background: '#3b82f6',
+                borderRadius: '0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.5rem'
+              }}>
+                🚛
+              </div>
+              <div>
+                <h3 style={{ margin: '0', fontSize: '1.5rem', fontWeight: 600 }}>Road Transport</h3>
+                <div style={{ fontSize: '1rem', color: '#93c5fd' }}>
+                  {roadOrders.length} orders • {totalRoadQuantity.toLocaleString()} T
+                </div>
+              </div>
+            </div>
+
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              background: 'rgba(30, 41, 59, 0.4)',
+              borderRadius: '0.5rem',
+              padding: '1rem'
+            }}>
+              {roadOrders.length === 0 ? (
+                <div style={{
+                  textAlign: 'center',
+                  color: '#64748b',
+                  padding: '2rem'
+                }}>
+                  No orders allocated for road transport
+                </div>
+              ) : (
+                roadOrders.map(order => (
+                  <div
+                    key={order.id}
+                    style={{
+                      padding: '1rem',
+                      marginBottom: '0.75rem',
+                      background: 'rgba(30, 41, 59, 0.6)',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #334155'
+                    }}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '0.5rem'
+                    }}>
+                      <div>
+                        <strong style={{ fontSize: '1rem' }}>{order.id}</strong>
+                        <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                          {order.materialName}
+                        </div>
+                      </div>
+                      <span style={{
+                        fontSize: '1rem',
+                        fontWeight: 600,
+                        color: '#3b82f6'
+                      }}>
+                        {order.requiredQuantity.toLocaleString()} T
+                      </span>
+                    </div>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.875rem'
+                    }}>
+                      <span>📍 {order.destination}</span>
+                      <span style={{
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '0.375rem',
+                        background: order.priority === 'high' ? '#ef4444' : 
+                                   order.priority === 'medium' ? '#f59e0b' : '#10b981',
+                        color: 'white',
+                        fontSize: '0.75rem',
+                        fontWeight: 600
+                      }}>
+                        {order.priority}
+                      </span>
+                    </div>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: '0.5rem',
+                      fontSize: '0.75rem',
+                      color: '#94a3b8'
+                    }}>
+                      <span>{order.customer}</span>
+                      <span style={{
+                        color: order.status === 'ready' ? '#10b981' : '#f59e0b',
+                        fontWeight: 600
+                      }}>
+                        {order.status === 'ready' ? '✅ Ready' : '⏳ Waiting'}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{
+              marginTop: '1rem',
+              padding: '1rem',
+              background: 'rgba(59, 130, 246, 0.2)',
+              borderRadius: '0.5rem',
+              fontSize: '0.875rem'
+            }}>
+              <strong>Road Transport Criteria:</strong>
+              <div style={{ fontSize: '0.75rem', color: '#93c5fd', marginTop: '0.5rem' }}>
+                • Local destinations (within 500km)<br/>
+                • High priority urgent orders<br/>
+                • Quantities under 1,000 T<br/>
+                • Time-sensitive deliveries
+              </div>
+            </div>
+          </div>
+
+          {/* Rake Transport Section */}
+          <div style={{
+            padding: '1.5rem',
+            background: 'rgba(249, 115, 22, 0.1)',
+            display: 'flex',
+            flexDirection: 'column'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.75rem',
+              marginBottom: '1rem'
+            }}>
+              <div style={{
+                width: '3rem',
+                height: '3rem',
+                background: '#f97316',
+                borderRadius: '0.75rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.5rem'
+              }}>
+                🚂
+              </div>
+              <div>
+                <h3 style={{ margin: '0', fontSize: '1.5rem', fontWeight: 600 }}>Rake Transport</h3>
+                <div style={{ fontSize: '1rem', color: '#fdba74' }}>
+                  {rakeOrders.length} orders • {totalRakeQuantity.toLocaleString()} T
+                </div>
+              </div>
+            </div>
+
+            <div style={{
+              flex: 1,
+              overflowY: 'auto',
+              background: 'rgba(30, 41, 59, 0.4)',
+              borderRadius: '0.5rem',
+              padding: '1rem'
+            }}>
+              {rakeOrders.length === 0 ? (
+                <div style={{
+                  textAlign: 'center',
+                  color: '#64748b',
+                  padding: '2rem'
+                }}>
+                  No orders allocated for rake transport
+                </div>
+              ) : (
+                rakeOrders.map(order => (
+                  <div
+                    key={order.id}
+                    style={{
+                      padding: '1rem',
+                      marginBottom: '0.75rem',
+                      background: 'rgba(30, 41, 59, 0.6)',
+                      borderRadius: '0.5rem',
+                      border: '1px solid #334155'
+                    }}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '0.5rem'
+                    }}>
+                      <div>
+                        <strong style={{ fontSize: '1rem' }}>{order.id}</strong>
+                        <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginTop: '0.25rem' }}>
+                          {order.materialName}
+                        </div>
+                      </div>
+                      <span style={{
+                        fontSize: '1rem',
+                        fontWeight: 600,
+                        color: '#f97316'
+                      }}>
+                        {order.requiredQuantity.toLocaleString()} T
+                      </span>
+                    </div>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      fontSize: '0.875rem'
+                    }}>
+                      <span>📍 {order.destination}</span>
+                      <span style={{
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '0.375rem',
+                        background: order.priority === 'high' ? '#ef4444' : 
+                                   order.priority === 'medium' ? '#f59e0b' : '#10b981',
+                        color: 'white',
+                        fontSize: '0.75rem',
+                        fontWeight: 600
+                      }}>
+                        {order.priority}
+                      </span>
+                    </div>
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: '0.5rem',
+                      fontSize: '0.75rem',
+                      color: '#94a3b8'
+                    }}>
+                      <span>{order.customer}</span>
+                      <span style={{
+                        color: order.status === 'ready' ? '#10b981' : '#f59e0b',
+                        fontWeight: 600
+                      }}>
+                        {order.status === 'ready' ? '✅ Ready' : '⏳ Waiting'}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{
+              marginTop: '1rem',
+              padding: '1rem',
+              background: 'rgba(249, 115, 22, 0.2)',
+              borderRadius: '0.5rem',
+              fontSize: '0.875rem'
+            }}>
+              <strong>Rake Transport Criteria:</strong>
+              <div style={{ fontSize: '0.75rem', color: '#fdba74', marginTop: '0.5rem' }}>
+                • Long-distance destinations<br/>
+                • Bulk quantities (1,000+ T)<br/>
+                • Non-urgent deliveries<br/>
+                • Cost-efficient for large volumes
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Summary Statistics */}
+        <div style={{
+          padding: '1.5rem',
+          background: '#1e293b',
+          borderTop: '1px solid #334155',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <div>
+            <strong style={{ fontSize: '1.125rem' }}>Total Allocation Summary:</strong>
+            <div style={{ color: '#94a3b8', marginTop: '0.5rem' }}>
+              {orders.length} orders • {(totalRoadQuantity + totalRakeQuantity).toLocaleString()} T total
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '2rem', fontSize: '1rem' }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#3b82f6', fontWeight: 600 }}>Road</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                {((roadOrders.length / orders.length) * 100).toFixed(1)}%
+              </div>
+              <div style={{ fontSize: '0.875rem', color: '#94a3b8' }}>
+                {roadOrders.length} orders
+              </div>
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ color: '#f97316', fontWeight: 600 }}>Rake</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700 }}>
+                {((rakeOrders.length / orders.length) * 100).toFixed(1)}%
+              </div>
+              <div style={{ fontSize: '0.875rem', color: '#94a3b8' }}>
+                {rakeOrders.length} orders
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Additional Statistics */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+        gap: '1.5rem'
+      }}>
+        <div style={{
+          background: 'rgba(30, 41, 59, 0.6)',
+          border: '1px solid #334155',
+          borderRadius: '1rem',
+          padding: '1.5rem'
+        }}>
+          <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.125rem' }}>📊 Quantity Distribution</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '0.5rem' }}>
+                <span style={{ color: '#3b82f6' }}>Road Transport</span>
+                <span>{totalRoadQuantity.toLocaleString()} T</span>
+              </div>
+              <div style={{
+                height: '0.5rem',
+                background: '#1e293b',
+                borderRadius: '0.25rem',
+                overflow: 'hidden'
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: `${(totalRoadQuantity / (totalRoadQuantity + totalRakeQuantity)) * 100}%`,
+                  background: 'linear-gradient(90deg, #3b82f6, #60a5fa)'
+                }}></div>
+              </div>
+            </div>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.875rem', marginBottom: '0.5rem' }}>
+                <span style={{ color: '#f97316' }}>Rake Transport</span>
+                <span>{totalRakeQuantity.toLocaleString()} T</span>
+              </div>
+              <div style={{
+                height: '0.5rem',
+                background: '#1e293b',
+                borderRadius: '0.25rem',
+                overflow: 'hidden'
+              }}>
+                <div style={{
+                  height: '100%',
+                  width: `${(totalRakeQuantity / (totalRoadQuantity + totalRakeQuantity)) * 100}%`,
+                  background: 'linear-gradient(90deg, #f97316, #fb923c)'
+                }}></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div style={{
+          background: 'rgba(30, 41, 59, 0.6)',
+          border: '1px solid #334155',
+          borderRadius: '1rem',
+          padding: '1.5rem'
+        }}>
+          <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.125rem' }}>🚀 Efficiency Metrics</h3>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div>
+              <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Average Road Order Size</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#3b82f6' }}>
+                {roadOrders.length > 0 ? Math.round(totalRoadQuantity / roadOrders.length).toLocaleString() : 0} T
+              </div>
+            </div>
+            <div>
+              <div style={{ fontSize: '0.875rem', color: '#94a3b8', marginBottom: '0.25rem' }}>Average Rake Order Size</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f97316' }}>
+                {rakeOrders.length > 0 ? Math.round(totalRakeQuantity / rakeOrders.length).toLocaleString() : 0} T
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -1305,6 +1755,25 @@ export default function MaterialForecastDashboard() {
         ]
       };
 
+      // Destinations for orders
+      const destinations = [
+        'Mumbai Port (Local)',
+        'Delhi Distribution Center',
+        'Chennai Steel Plant',
+        'Kolkata Warehouse',
+        'Bangalore Infrastructure',
+        'Hyderabad Construction',
+        'Ahmedabad Manufacturing',
+        'Pune Industrial Zone',
+        'Jaipur Storage Facility',
+        'Lucknow Distribution',
+        'Chandigarh Hub',
+        'Bhopal Depot',
+        'Indore Warehouse',
+        'Nagpur Terminal',
+        'Visakhapatnam Port'
+      ];
+
       // Generate Stock Data
       const mockStock: StockItem[] = [];
       Object.entries(steelMaterials).forEach(([category, materials]) => {
@@ -1331,7 +1800,7 @@ export default function MaterialForecastDashboard() {
         });
       });
 
-      // Generate Orders with varied priorities
+      // Generate Orders with varied priorities and destinations
       const mockOrders: Order[] = [];
       const allMaterials = [...steelMaterials.raw, ...steelMaterials.intermediate, ...steelMaterials.finished];
       
@@ -1372,7 +1841,8 @@ export default function MaterialForecastDashboard() {
           priority,
           customer: customers[i % customers.length],
           orderDate: new Date(Date.now() - Math.random() * 7 * 86400000).toISOString().split('T')[0],
-          deliveryDate: new Date(Date.now() + Math.random() * 14 * 86400000).toISOString().split('T')[0]
+          deliveryDate: new Date(Date.now() + Math.random() * 14 * 86400000).toISOString().split('T')[0],
+          destination: destinations[i % destinations.length]
         });
       }
 
@@ -1593,6 +2063,7 @@ export default function MaterialForecastDashboard() {
         {[
           { id: 'stockyards', name: 'Stockyard Status', icon: '🏭' },
           { id: 'orders', name: 'Order-Stock Matrix', icon: '📋' },
+          { id: 'order-splitting', name: 'Order Splitting', icon: '🚚' },
           { id: 'forecast', name: 'AI Forecast Engine', icon: '🤖' },
           { id: 'anomalies', name: 'Anomaly Detection', icon: '⚠️' },
         ].map(tab => (
@@ -1636,6 +2107,7 @@ export default function MaterialForecastDashboard() {
       <main style={{ padding: '2rem' }}>
         {activeTab === 'stockyards' && <StockyardsTab stock={stock} />}
         {activeTab === 'orders' && <OrdersTab orders={orders} />}
+        {activeTab === 'order-splitting' && <OrderSplittingTab orders={orders} />}
         {activeTab === 'forecast' && <ForecastTab forecast={forecast} />}
         {activeTab === 'anomalies' && <AnomaliesTab anomalies={anomalies} />}
       </main>
