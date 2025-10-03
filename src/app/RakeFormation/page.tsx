@@ -19,6 +19,16 @@ interface Wagon {
   priority: 'high' | 'medium' | 'low';
   estimatedLoadingTime: string;
 }
+interface AISuggestion {
+  id: string;
+  wagonId: string;
+  originalRake: string;
+  suggestedRake: string;
+  reason: string;
+  confidence: number;
+  basedOnOverrideId: string;
+  timestamp: string;
+}
 
 interface Rake {
   id: string;
@@ -66,6 +76,7 @@ interface Override {
 
 export default function RakeFormationPage() {
   const [selectedWagon, setSelectedWagon] = useState<Wagon | null>(null);
+  const [aiSuggestions, setAiSuggestions] = useState<AISuggestion[]>([]);
   const [selectedRake, setSelectedRake] = useState<string>('rake-1');
   const [loadingPoints, setLoadingPoints] = useState<LoadingPoint[]>([]);
   const [rakes, setRakes] = useState<Rake[]>([]);
@@ -404,6 +415,83 @@ export default function RakeFormationPage() {
       </div>
     </div>
   );
+const generateAISuggestions = (override: Override, wagon: Wagon): AISuggestion[] => {
+  const suggestions: AISuggestion[] = [];
+  
+  const currentRake = rakes.find(r => r.id === override.originalRake);
+  const targetRake = rakes.find(r => r.id === override.newRake);
+  
+  if (currentRake && targetRake) {
+    // Find similar wagons in the SAME rake (excluding the one we just moved)
+    const similarWagons = currentRake.wagons.filter(currentWagon => 
+      currentWagon.id !== override.wagonId && 
+      (currentWagon.material === wagon.material || currentWagon.customer === wagon.customer)
+    );
+    
+    // Take up to 2 similar wagons
+    similarWagons.slice(0, 2).forEach(similarWagon => {
+      suggestions.push({
+        id: `suggestion-${Date.now()}-${Math.random()}`, // Added random to ensure unique IDs
+        wagonId: similarWagon.id,
+        originalRake: override.originalRake,
+        suggestedRake: override.newRake,
+        reason: `Based on your recent override: Similar ${wagon.material} wagon from ${currentRake.name} to ${targetRake.name}`,
+        confidence: 0.85,
+        basedOnOverrideId: override.id,
+        timestamp: new Date().toISOString()
+      });
+    });
+  }
+  
+  return suggestions;
+};
+
+const handleApplySuggestion = (suggestion: AISuggestion) => {
+  const wagon = rakes.flatMap(r => r.wagons).find(w => w.id === suggestion.wagonId);
+  
+  if (wagon) {
+    // Update the rakes state to move the wagon
+    const updatedRakes = rakes.map(rake => {
+      // Remove wagon from original rake
+      if (rake.id === suggestion.originalRake) {
+        return {
+          ...rake,
+          wagons: rake.wagons.filter(w => w.id !== suggestion.wagonId),
+          totalLoad: rake.totalLoad - wagon.materialLoad
+        };
+      }
+      // Add wagon to target rake
+      if (rake.id === suggestion.suggestedRake) {
+        return {
+          ...rake,
+          wagons: [...rake.wagons, wagon],
+          totalLoad: rake.totalLoad + wagon.materialLoad
+        };
+      }
+      return rake;
+    });
+    
+    setRakes(updatedRakes);
+    
+    const override: Override = {
+      id: `override-${Date.now()}`,
+      wagonId: suggestion.wagonId,
+      originalRake: suggestion.originalRake,
+      newRake: suggestion.suggestedRake,
+      reason: `Applied AI suggestion: ${suggestion.reason}`,
+      timestamp: new Date().toISOString(),
+      planner: 'Current User (AI-Suggested)'
+    };
+
+    setOverrides(prev => [...prev, override]);
+    setAiSuggestions(prev => prev.filter(s => s.id !== suggestion.id));
+    
+    const targetRake = updatedRakes.find(r => r.id === suggestion.suggestedRake);
+    setTimeout(() => {
+      alert(`✅ AI suggestion applied successfully! Wagon ${wagon.number} moved to ${targetRake?.name}.`);
+    }, 500);
+  }
+};
   
 
   const generateAlerts = (rakes: Rake[], loadingPoints: LoadingPoint[]): Alert[] => {
@@ -530,6 +618,10 @@ export default function RakeFormationPage() {
     planner: 'Current User'
   };
 
+  // Generate AI suggestions based on this override BEFORE clearing selectedWagon
+  const newSuggestions = generateAISuggestions(override, selectedWagon);
+  setAiSuggestions(newSuggestions);
+
   // Clean up selection mode
   setSelectionMode(false);
   setSelectedWagon(null);
@@ -538,13 +630,7 @@ export default function RakeFormationPage() {
   setShowOverrideModal(false);
   setOverrideReason('');
   setSelectedNewRake('');
-
-  // Show AI consideration feedback
-  setTimeout(() => {
-    alert('✅ AI has taken your override into consideration and will learn from this decision for future optimizations.');
-  }, 500);
 };
-
   const triggerAiOptimization = () => {
     // Just update the rakes without any loading
     const updatedRakes = rakes.map(rake => ({
@@ -693,6 +779,45 @@ export default function RakeFormationPage() {
           📋 Dispatch Plan
         </button>
       </div>
+{/* AI Suggestions Card - Only show when suggestions exist */}
+{aiSuggestions.length > 0 && selectedTab === 'formation' && (
+  <div className="ai-suggestions-container">
+    <div className="ai-suggestions-card">
+      <div className="suggestions-header">
+        <h3>🤖 AI – Suggested Overrides</h3>
+        <span className="suggestions-count">{aiSuggestions.length} suggestions</span>
+      </div>
+      <div className="suggestions-list">
+        {aiSuggestions.map(suggestion => {
+          const wagon = rakes.flatMap(r => r.wagons).find(w => w.id === suggestion.wagonId);
+          const originalRake = rakes.find(r => r.id === suggestion.originalRake);
+          const suggestedRake = rakes.find(r => r.id === suggestion.suggestedRake);
+          
+          return (
+            <div key={suggestion.id} className="suggestion-item">
+              <div className="suggestion-content">
+                <div className="suggestion-reason">
+                  Based on your recent overrides, wagon {wagon?.number} (similar material/customer) can also be moved from {originalRake?.name} to {suggestedRake?.name}.
+                </div>
+                <div className="suggestion-meta">
+                  <span className="confidence-badge">
+                    Confidence: {(suggestion.confidence * 100).toFixed(0)}%
+                  </span>
+                </div>
+              </div>
+              <button 
+                className="btn btn-primary btn-sm"
+                onClick={() => handleApplySuggestion(suggestion)}
+              >
+                Apply
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+)}
 
       {/* Controls */}
 <div className="controls-bar">
@@ -709,38 +834,41 @@ export default function RakeFormationPage() {
     </label>
     <span className="control-hint">Machine learning optimization enabled</span>
   </div>
-
-  <div className="control-actions">
-    <button className="btn btn-primary" onClick={triggerAiOptimization}>
-      <span className="btn-icon">⚡</span>
-      Re-optimize with AI
-    </button>
-    <button 
-      className={`btn btn-secondary ${selectionMode ? 'active-selection' : ''}`}
-      onClick={() => {
-        if (!selectionMode) {
-          // Enter selection mode
-          setSelectionMode(true);
-          setSelectedWagon(null);
-        } else if (selectionMode && selectedWagon) {
-          // If wagon is selected, open override modal
-          setShowOverrideModal(true);
-        } else {
-          // If in selection mode but no wagon selected, show message
-          alert('Please select a wagon first by clicking on it');
-        }
-      }}
-    >
-      <span className="btn-icon">🔧</span>
-      Manual Override
-      {selectionMode && !selectedWagon && <span className="selection-mode-badge">Select Wagon</span>}
-      {selectionMode && selectedWagon && <span className="selected-wagon-badge">✓</span>}
-    </button>
-    <button className="btn btn-outline">
-      <span className="btn-icon">📊</span>
-      View AI Insights
-    </button>
-  </div>
+<div className="control-actions">
+  <button className="btn btn-primary" onClick={triggerAiOptimization}>
+    <span className="btn-icon">⚡</span>
+    Re-optimize with AI
+  </button>
+  <button 
+    className={`btn btn-secondary ${selectionMode ? 'active-selection' : ''}`}
+    onClick={() => {
+      if (!selectionMode) {
+        setSelectionMode(true);
+        setSelectedWagon(null);
+      } else if (selectionMode && selectedWagon) {
+        setShowOverrideModal(true);
+      } else {
+        alert('Please select a wagon first by clicking on it');
+      }
+    }}
+  >
+    <span className="btn-icon">🔧</span>
+    Manual Override
+    {selectionMode && !selectedWagon && <span className="selection-mode-badge">Select Wagon</span>}
+    {selectionMode && selectedWagon && <span className="selected-wagon-badge">✓</span>}
+  </button>
+  <button 
+    className="btn btn-primary"
+    onClick={() => window.location.href = '/whatif'}
+  >
+    <span className="btn-icon">🔮</span>
+    What-If Simulations
+  </button>
+  <button className="btn btn-outline">
+    <span className="btn-icon">📊</span>
+    View AI Insights
+  </button>
+</div>
 </div>
 
 {/* Selection Helper - Moved outside controls bar */}
@@ -1404,6 +1532,99 @@ export default function RakeFormationPage() {
 )}
 
       <style jsx>{`
+        /* AI Suggestions Container - Half width */
+  .ai-suggestions-container {
+    width: 50%;
+    margin: 0 auto 1.5rem auto;
+  }
+
+  /* AI Suggestions Card Styles */
+  .ai-suggestions-card {
+    background: rgba(30, 36, 51, 0.8);
+    border: 1px solid rgba(0, 217, 163, 0.3);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    box-shadow: 0 4px 12px rgba(0, 217, 163, 0.15);
+    backdrop-filter: blur(10px);
+  }
+
+  .suggestions-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+  }
+
+  .suggestions-header h3 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #00d9a3;
+    margin: 0;
+  }
+
+  .suggestions-count {
+    background: rgba(0, 217, 163, 0.2);
+    color: #00d9a3;
+    padding: 0.25rem 0.75rem;
+    border-radius: 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .suggestions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .suggestion-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: rgba(30, 36, 51, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.5rem;
+    padding: 1rem;
+    transition: all 0.2s ease;
+  }
+
+  .suggestion-item:hover {
+    border-color: rgba(0, 217, 163, 0.3);
+    transform: translateY(-1px);
+  }
+
+  .suggestion-content {
+    flex: 1;
+    margin-right: 1rem;
+  }
+
+  .suggestion-reason {
+    color: #e5e7eb;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    margin-bottom: 0.5rem;
+  }
+
+  .suggestion-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .confidence-badge {
+    background: rgba(255, 107, 53, 0.2);
+    color: #ff8c42;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .btn-sm {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
         .rake-formation-page {
           min-height: 100vh;
           background: #1a1f2e;

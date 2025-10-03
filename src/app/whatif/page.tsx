@@ -464,28 +464,35 @@ export default function ScenarioSimulationPage() {
 
       {/* Controls */}
       <div className="controls-bar">
-        <div className="control-group">
-          <button 
-            className="btn btn-primary"
-            onClick={() => setShowScenarioCreator(true)}
-          >
-            <span className="btn-icon">➕</span>
-            Create New Scenario
-          </button>
-          <button 
-            className="btn btn-outline"
-            onClick={() => setComparisonView(!comparisonView)}
-          >
-            <span className="btn-icon">📊</span>
-            {comparisonView ? 'Hide Comparison' : 'Show Comparison'}
-          </button>
-        </div>
-        <div className="control-actions">
-          <span className="control-hint">
-            Simulate delays, breakdowns, and blockages to optimize operations
-          </span>
-        </div>
-      </div>
+  <div className="control-group">
+    <button 
+      className="btn btn-primary"
+      onClick={() => setShowScenarioCreator(true)}
+    >
+      <span className="btn-icon">➕</span>
+      Create New Scenario
+    </button>
+    <button 
+      className="btn btn-outline"
+      onClick={() => setComparisonView(!comparisonView)}
+    >
+      <span className="btn-icon">📊</span>
+      {comparisonView ? 'Hide Comparison' : 'Show Comparison'}
+    </button>
+    <button 
+      className="btn btn-primary"
+      onClick={() => window.location.href = '/analysis'}
+    >
+      <span className="btn-icon">📈</span>
+      Performance Analysis
+    </button>
+  </div>
+  <div className="control-actions">
+    <span className="control-hint">
+      Simulate delays, breakdowns, and blockages to optimize operations
+    </span>
+  </div>
+</div>
 
       <div className="layout-grid">
         {/* Left Sidebar - Scenarios List */}
