@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 
 // Type Definitions
 interface Order {
@@ -542,6 +543,19 @@ function OrderSplittingTab({ orders }: { orders: Order[] }) {
                   {roadOrders.length} orders • {totalRoadQuantity.toLocaleString()} T
                 </div>
               </div>
+            <Link href="/road" style={{
+              marginLeft: 'auto',
+              padding: '0.5rem 0.75rem',
+              background: '#2563eb',
+              border: '1px solid #3b82f6',
+              borderRadius: '0.5rem',
+              color: 'white',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}>
+              Open Road Page →
+            </Link>
             </div>
 
             <div style={{
@@ -631,6 +645,25 @@ function OrderSplittingTab({ orders }: { orders: Order[] }) {
               )}
             </div>
 
+          {/* Navigation to Road page */}
+          <div style={{
+            marginTop: '1rem',
+            display: 'flex',
+            justifyContent: 'flex-end'
+          }}>
+            <Link href="/road" style={{
+              padding: '0.5rem 1rem',
+              background: '#3b82f6',
+              border: '1px solid #60a5fa',
+              borderRadius: '0.5rem',
+              color: 'white',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}>
+              Explore Road Transport →
+            </Link>
+          </div>
+
             <div style={{
               marginTop: '1rem',
               padding: '1rem',
@@ -679,6 +712,19 @@ function OrderSplittingTab({ orders }: { orders: Order[] }) {
                   {rakeOrders.length} orders • {totalRakeQuantity.toLocaleString()} T
                 </div>
               </div>
+            <Link href="/layer1" style={{
+              marginLeft: 'auto',
+              padding: '0.5rem 0.75rem',
+              background: '#ea580c',
+              border: '1px solid #f97316',
+              borderRadius: '0.5rem',
+              color: 'white',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}>
+              Open Rake Page →
+            </Link>
             </div>
 
             <div style={{
@@ -767,6 +813,25 @@ function OrderSplittingTab({ orders }: { orders: Order[] }) {
                 ))
               )}
             </div>
+
+          {/* Navigation to Layer1 page (Rake-based) */}
+          <div style={{
+            marginTop: '1rem',
+            display: 'flex',
+            justifyContent: 'flex-end'
+          }}>
+            <Link href="/layer1" style={{
+              padding: '0.5rem 1rem',
+              background: '#f97316',
+              border: '1px solid #fb923c',
+              borderRadius: '0.5rem',
+              color: 'white',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}>
+              Explore Rake Loading →
+            </Link>
+          </div>
 
             <div style={{
               marginTop: '1rem',

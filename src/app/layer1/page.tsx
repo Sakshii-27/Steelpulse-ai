@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import type { SatelliteMapProps } from './SatelliteMap';
 
@@ -588,6 +589,15 @@ const SteelPulseAIDashboard = () => {
           <p className="text-gray-400 text-lg">Bokaro Steel Plant to CMO Stockyards & Customer Locations</p>
         </div>
         <div className="flex items-center space-x-4">
+          {/* Navigation Buttons */}
+          <div className="hidden md:flex items-center space-x-2 mr-2">
+            <Link href="/road" className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 transition-colors">
+              Road Intelligence
+            </Link>
+            <Link href="/RakeFormation" className="px-4 py-2 rounded-lg text-sm font-medium bg-emerald-600 hover:bg-emerald-700 transition-colors">
+              Rake Formation
+            </Link>
+          </div>
           <div className="bg-gray-800 px-4 py-2 rounded-lg border border-gray-700">
             <span className="text-gray-400">Current Time: </span>
             <span className="text-orange-400 font-mono">{currentTime}</span>
