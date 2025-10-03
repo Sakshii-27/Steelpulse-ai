@@ -247,31 +247,6 @@ const PerformanceAnalytics = () => {
         </div>
       </div>
 
-      {/* Live Impact Feed */}
-      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl border border-orange-500/30 p-6 mb-8">
-        <h3 className="text-xl font-bold text-orange-400 mb-4">Live Impact Feed</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[
-            "🚀 AI optimized 8 wagons for Tata Motors - 91% utilization",
-            "💰 ₹2.8L penalties avoided - Maruti Suzuki delivery 3 hours early",
-            "🎯 12 empty wagons repurposed for Adani Infra emergency",
-            "⏱️ Planning time reduced from 4 hours to 8 minutes",
-            "📈 94% SLA compliance this week - best performance",
-            "🔧 Predictive maintenance saved ₹4.2L in downtime",
-            "🚂 6 orders combined into single train - 87% utilization",
-            "🌧️ Monsoon routing avoided 18-hour Kolkata delay"
-          ].map((message, index) => (
-            <div key={index} className="flex items-center space-x-3 p-3 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition-colors">
-              <div className="w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-white text-xs">⚡</span>
-              </div>
-              <div className="text-gray-300 text-sm">{message}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Dash Analytics Dashboard */}
       <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl border border-orange-500/30 p-6">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-2xl font-bold text-orange-400">Advanced Analytics Dashboard</h2>
@@ -301,6 +276,30 @@ const PerformanceAnalytics = () => {
             title="SAIL Analytics Dashboard"
             onError={() => setDashUrl('http://localhost:8050')}
           />
+        </div>
+      </div>
+
+      {/* Live Impact Feed */}
+      <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl border border-orange-500/30 p-6 mb-8">
+        <h3 className="text-xl font-bold text-orange-400 mb-4">Live Impact Feed</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[
+            "🚀 AI optimized 8 wagons for Tata Motors - 91% utilization",
+            "💰 ₹2.8L penalties avoided - Maruti Suzuki delivery 3 hours early",
+            "🎯 12 empty wagons repurposed for Adani Infra emergency",
+            "⏱️ Planning time reduced from 4 hours to 8 minutes",
+            "📈 94% SLA compliance this week - best performance",
+            "🔧 Predictive maintenance saved ₹4.2L in downtime",
+            "🚂 6 orders combined into single train - 87% utilization",
+            "🌧️ Monsoon routing avoided 18-hour Kolkata delay"
+          ].map((message, index) => (
+            <div key={index} className="flex items-center space-x-3 p-3 bg-gray-700/50 rounded-lg hover:bg-gray-700 transition-colors">
+              <div className="w-6 h-6 bg-orange-500 rounded-full flex items-center justify-center flex-shrink-0">
+                <span className="text-white text-xs">⚡</span>
+              </div>
+              <div className="text-gray-300 text-sm">{message}</div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
