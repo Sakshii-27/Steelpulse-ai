@@ -6,7 +6,7 @@ import {
   Brain, Boxes, Truck, Trophy, Shield, DollarSign, Package,
   ArrowRight, Calendar, FileText, Mail
 } from "lucide-react";
-
+import { useRouter } from 'next/navigation';
 
 // Button Component
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -55,6 +55,11 @@ const Button = ({
 // Navigation Component
 const Navigation = () => {
   const [scrolled, setScrolled] = useState(false);
+  const router = useRouter(); // Add this
+
+  const handleLogin = () => {
+    router.push('/Injestion'); // Navigate to Injestion page
+  };
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -71,11 +76,11 @@ const Navigation = () => {
               <Zap className="w-6 h-6 text-white" />
             </div>
             <h1 className="text-xl font-bold">
-              <span className="text-orange-500">Steel Pulse</span>
+              <span className="text-orange-500">SteelPulse</span>
               <span className="text-white"> AI</span>
             </h1>
           </div>
-          <Button variant="hero" size="lg">Login</Button>
+          <Button variant="hero" size="lg" onClick={handleLogin}>Login</Button> {/* Add onClick */}
         </div>
       </div>
     </nav>
@@ -87,6 +92,11 @@ const HeroSection = () => {
   const [displayedText, setDisplayedText] = useState("");
   const fullText = "Let AI plan the route before delays plan your losses";
   const [currentIndex, setCurrentIndex] = useState(0);
+  const router = useRouter(); // Add this
+
+  const handleLogin = () => {
+    router.push('/Injestion'); // Navigate to Injestion page
+  };
 
   useEffect(() => {
     if (currentIndex < fullText.length) {
@@ -135,7 +145,7 @@ const HeroSection = () => {
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-16">
-            <Button variant="hero" size="xl">Login</Button>
+            <Button variant="hero" size="xl" onClick={handleLogin}>Sign Up</Button> {/* Add onClick */}
             <Button variant="outline" size="xl">View Case Study</Button>
           </div>
 
@@ -478,6 +488,11 @@ const ImpactCounter = () => {
 
 // Final CTA Component
 const FinalCTA = () => {
+  const router = useRouter(); // Add this
+
+  const handleLogin = () => {
+    router.push('/Injestion'); // Navigate to Injestion page
+  };
   return (
     <section className="py-32 bg-slate-950 relative overflow-hidden">
       <div className="absolute inset-0">

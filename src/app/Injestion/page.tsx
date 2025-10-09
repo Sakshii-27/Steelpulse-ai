@@ -52,15 +52,8 @@ const ERPIntegrationWizard = () => {
     financial: true,
     production: true,
   });
-  const [fieldMappings, setFieldMappings] = useState([
-    { source: "MATNR", target: "material_id", mapped: true },
-    { source: "MAKTX", target: "material_name", mapped: true },
-    { source: "LABST", target: "current_stock", mapped: true },
-    { source: "MEINS", target: "unit_of_measure", mapped: true },
-    { source: "KUNNR", target: "customer_id", mapped: true },
-  ]);
 
-  const totalSteps = 6;
+  const totalSteps = 5; // Changed from 6 to 5
 
   const erpSystems = [
     {
@@ -124,7 +117,7 @@ const ERPIntegrationWizard = () => {
   const renderProgressBar = () => (
     <div className="mb-8">
       <div className="flex items-center justify-between mb-4">
-        {[1, 2, 3, 4, 5, 6].map((step, idx) => (
+        {[1, 2, 3, 4, 5].map((step, idx) => ( // Changed from 6 to 5 steps
           <React.Fragment key={step}>
             <div className="flex flex-col items-center">
               <div
@@ -148,14 +141,13 @@ const ERPIntegrationWizard = () => {
                     "Select",
                     "Configure",
                     "Credentials",
-                    "Mapping",
                     "Sync",
-                    "Test",
+                    "Test", // Removed "Mapping" step
                   ][idx]
                 }
               </span>
             </div>
-            {idx < 5 && (
+            {idx < 4 && ( // Changed from 5 to 4
               <div
                 className={`flex-1 h-1 mx-2 transition-all ${
                   step < currentStep
@@ -457,70 +449,6 @@ const ERPIntegrationWizard = () => {
     </div>
   );
 
-  const renderStep4 = () => (
-    <div className="space-y-6">
-      <h2 className="text-3xl font-bold text-white mb-2">Map Data Fields</h2>
-      <p className="text-[#94A3B8] mb-6">
-        Configure how data fields map between your ERP and Steel Pulse AI
-      </p>
-
-      <div className="bg-[#2A2A2A] p-6 rounded-xl">
-        <div className="grid grid-cols-3 gap-4 mb-4 pb-3 border-b border-[#334155]">
-          <span className="text-[#94A3B8] font-semibold">Source (ERP)</span>
-          <span className="text-[#94A3B8] font-semibold text-center">→</span>
-          <span className="text-[#94A3B8] font-semibold">
-            Target (Steel Pulse AI)
-          </span>
-        </div>
-
-        <div className="space-y-3">
-          {fieldMappings.map((mapping, idx) => (
-            <div key={idx} className="grid grid-cols-3 gap-4 items-center">
-              <select className="bg-[#1A1A1A] text-white px-4 py-2 rounded-lg border border-[#334155] focus:border-[#FF6B00] focus:outline-none">
-                <option>SAP.{mapping.source}</option>
-              </select>
-              <div className="flex justify-center">
-                <ChevronRight className="text-[#FF6B00]" />
-              </div>
-              <input
-                type="text"
-                value={mapping.target}
-                readOnly
-                className="bg-[#1A1A1A] text-white px-4 py-2 rounded-lg border border-[#334155]"
-              />
-            </div>
-          ))}
-        </div>
-
-        <button className="mt-4 text-[#FF6B00] hover:text-[#FF8C42] transition-colors">
-          + Add Custom Mapping
-        </button>
-      </div>
-
-      <div className="bg-[#334155] bg-opacity-50 p-4 rounded-lg">
-        <h4 className="text-white font-semibold mb-3">
-          Preview of imported data (first 3 records):
-        </h4>
-        <div className="space-y-2 text-sm">
-          <div className="text-[#E5E7EB]">
-            <strong className="text-[#00FF88]">Customer Data:</strong>
-            <div className="ml-4 mt-1 space-y-1">
-              <div>• Tata Motors (KUNNR: 100001)</div>
-              <div>• L&T Construction (KUNNR: 100002)</div>
-              <div>• Adani Infra (KUNNR: 100003)</div>
-            </div>
-          </div>
-          <div className="text-[#E5E7EB] mt-3">
-            <strong className="text-[#00A8FF]">Material Data:</strong>
-            <div className="ml-4 mt-1 space-y-1">
-              <div>• Iron Ore (MATNR: RM-1001)</div>
-              <div>• Finished Steel (MATNR: FP-2001)</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
   const handleCompleteSetup = () => {
     // You can add any final setup logic here if needed
     console.log('Setup completed, navigating to Material Forecast Dashboard');
@@ -529,7 +457,7 @@ const ERPIntegrationWizard = () => {
     router.push('/MaterialForecastDashboard');
   };
 
-  const renderStep5 = () => (
+  const renderStep4 = () => ( // This is now the Sync step (was step 5)
     <div className="space-y-6">
       <h2 className="text-3xl font-bold text-white mb-2">
         Synchronization Settings
@@ -603,7 +531,7 @@ const ERPIntegrationWizard = () => {
     </div>
   );
 
-  const renderStep6 = () => (
+  const renderStep5 = () => ( // This is now the Test step (was step 6)
     <div className="space-y-6">
       <h2 className="text-3xl font-bold text-white mb-2">Test Integration</h2>
       <p className="text-[#94A3B8] mb-6">
@@ -619,7 +547,6 @@ const ERPIntegrationWizard = () => {
             { label: "Connection established", status: "success" },
             { label: "Authentication successful", status: "success" },
             { label: "API endpoints responsive", status: "success" },
-            // { label: 'Testing data retrieval...', status: 'loading' },
             { label: "Customer data: 245 records found", status: "success" },
             { label: "Material data: 1,842 records found", status: "success" },
             { label: "Order data: 587 records found", status: "success" },
@@ -704,9 +631,8 @@ const ERPIntegrationWizard = () => {
           {currentStep === 1 && renderStep1()}
           {currentStep === 2 && renderStep2()}
           {currentStep === 3 && renderStep3()}
-          {currentStep === 4 && renderStep4()}
-          {currentStep === 5 && renderStep5()}
-          {currentStep === 6 && renderStep6()}
+          {currentStep === 4 && renderStep4()} {/* Sync step */}
+          {currentStep === 5 && renderStep5()} {/* Test step */}
         </div>
 
         {/* Navigation Buttons */}
@@ -730,38 +656,38 @@ const ERPIntegrationWizard = () => {
             </button>
 
             <button
-  onClick={() => {
-    if (currentStep === 6) {
-      handleCompleteSetup();
-    } else {
-      setCurrentStep(prev => Math.min(totalSteps, prev + 1));
-    }
-  }}
-  disabled={
-    (currentStep === 1 && !selectedERP) ||
-    (currentStep === 3 && (!credentials.endpoint || !credentials.username))
-  }
-  className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
-    currentStep === 6
-      ? "bg-gradient-to-r from-[#00FF88] to-[#00D9A3] text-[#1A1A1A] hover:opacity-90 cursor-pointer"
-      : (currentStep === 1 && !selectedERP) ||
-        (currentStep === 3 && (!credentials.endpoint || !credentials.username))
-      ? "bg-[#334155] text-[#64748B] cursor-not-allowed"
-      : "bg-gradient-to-r from-[#FF6B00] to-[#FF8C42] text-white hover:opacity-90 cursor-pointer"
-  }`}
->
-  {currentStep === 6 ? (
-    <>
-      <Check className="w-5 h-5" />
-      Complete Setup
-    </>
-  ) : (
-    <>
-      Next
-      <ChevronRight className="w-5 h-5" />
-    </>
-  )}
-</button>
+              onClick={() => {
+                if (currentStep === 5) { // Changed from 6 to 5
+                  handleCompleteSetup();
+                } else {
+                  setCurrentStep(prev => Math.min(totalSteps, prev + 1));
+                }
+              }}
+              disabled={
+                (currentStep === 1 && !selectedERP) ||
+                (currentStep === 3 && (!credentials.endpoint || !credentials.username))
+              }
+              className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all ${
+                currentStep === 5 // Changed from 6 to 5
+                  ? "bg-gradient-to-r from-[#00FF88] to-[#00D9A3] text-[#1A1A1A] hover:opacity-90 cursor-pointer"
+                  : (currentStep === 1 && !selectedERP) ||
+                    (currentStep === 3 && (!credentials.endpoint || !credentials.username))
+                  ? "bg-[#334155] text-[#64748B] cursor-not-allowed"
+                  : "bg-gradient-to-r from-[#FF6B00] to-[#FF8C42] text-white hover:opacity-90 cursor-pointer"
+              }`}
+            >
+              {currentStep === 5 ? ( // Changed from 6 to 5
+                <>
+                  <Check className="w-5 h-5" />
+                  Complete Setup
+                </>
+              ) : (
+                <>
+                  Next
+                  <ChevronRight className="w-5 h-5" />
+                </>
+              )}
+            </button>
           </div>
         </div>
 
