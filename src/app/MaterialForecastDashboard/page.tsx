@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/Card';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 
 // Type Definitions
 interface Order {
@@ -81,216 +84,115 @@ function StockyardsTab({ stock }: { stock: StockItem[] }) {
 
   return (
     <div>
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: '2rem'
-      }}>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 600, margin: 0 }}>
+      <div className="flex justify-between items-center mb-8">
+        <h2 className="text-2xl font-bold text-white">
           Stockyard Status & Real-time Utilization
         </h2>
         
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
+        <div className="flex gap-2">
           {(['all', 'raw', 'intermediate', 'finished'] as const).map((cat) => (
-            <button
+            <Button
               key={cat}
               onClick={() => setCategoryFilter(cat)}
-              style={{
-                padding: '0.5rem 1rem',
-                background: categoryFilter === cat ? '#f97316' : '#1e293b',
-                border: '1px solid' + (categoryFilter === cat ? '#f97316' : '#475569'),
-                borderRadius: '0.5rem',
-                color: categoryFilter === cat ? 'white' : '#94a3b8',
-                fontSize: '0.875rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s'
-              }}
+              variant={categoryFilter === cat ? "hero" : "magnetic"}
+              size="sm"
             >
               {getCategoryLabel(cat)}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
       
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))',
-        gap: '1.5rem'
-      }}>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filteredStock.map(item => {
           const daysOfStock = item.currentStock / item.dailyConsumption;
+          const statusVariant = item.status === 'optimal' ? 'success' : 
+                               item.status === 'warning' ? 'warning' : 'error';
           
           return (
-            <div key={item.id} style={{
-              background: 'rgba(30, 41, 59, 0.6)',
-              border: '1px solid #334155',
-              borderRadius: '1rem',
-              padding: '1.5rem',
-              backdropFilter: 'blur(10px)'
-            }}>
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-start',
-                marginBottom: '0.5rem'
-              }}>
+            <Card key={item.id}>
+              <CardHeader>
                 <div>
-                  <h3 style={{ fontSize: '1.125rem', fontWeight: 600, margin: '0 0 0.25rem 0' }}>
-                    {item.name}
-                  </h3>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', textTransform: 'uppercase' }}>
+                  <CardTitle>{item.name}</CardTitle>
+                  <CardDescription>
                     {item.id} • {getCategoryLabel(item.category).split(' ')[0]}
-                  </div>
+                  </CardDescription>
                 </div>
-                <span style={{
-                  padding: '0.25rem 0.75rem',
-                  borderRadius: '1rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  textTransform: 'uppercase',
-                  background: item.status === 'optimal' ? '#10b981' : 
-                             item.status === 'warning' ? '#f59e0b' : '#ef4444',
-                  color: 'white'
-                }}>
-                  {item.status}
-                </span>
-              </div>
+                <Badge variant={statusVariant}>{item.status}</Badge>
+              </CardHeader>
               
-              <div style={{
-                fontSize: '0.875rem',
-                color: '#94a3b8',
-                marginBottom: '1.5rem'
-              }}>
-                📍 {item.location}
+              <div className="text-sm text-slate-400 mb-6 flex items-center gap-2">
+                <span className="opacity-70">📍</span> {item.location}
               </div>
               
               {/* Capacity Meter */}
-              <div style={{ marginBottom: '1.5rem' }}>
-                <div style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '0.75rem',
-                  color: '#94a3b8',
-                  marginBottom: '0.5rem'
-                }}>
-                  <span>0</span>
-                  <span>{item.capacity.toLocaleString()} T</span>
+              <div className="mb-6">
+                <div className="flex justify-between text-[10px] uppercase tracking-wider text-slate-500 mb-2 font-bold">
+                  <span>Usage Level</span>
+                  <span>{item.capacity.toLocaleString()} T Max</span>
                 </div>
-                <div style={{
-                  height: '1.5rem',
-                  background: '#1e293b',
-                  borderRadius: '0.75rem',
-                  overflow: 'hidden',
-                  position: 'relative'
-                }}>
-                  <div style={{
-                    height: '100%',
-                    width: `${item.utilization}%`,
-                    background: item.status === 'optimal' ? 
-                      'linear-gradient(90deg, #f97316, #fb923c)' :
-                      item.status === 'warning' ?
-                      'linear-gradient(90deg, #ea580c, #f97316)' :
-                      'linear-gradient(90deg, #dc2626, #ef4444)',
-                    borderRadius: '0.75rem',
-                    transition: 'width 0.3s ease',
-                    position: 'relative'
-                  }}>
-                    <span style={{
-                      position: 'absolute',
-                      right: '0.75rem',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      color: 'white'
-                    }}>
-                      {Math.round(item.utilization)}%
-                    </span>
-                  </div>
+                <div className="h-3 bg-slate-900 rounded-full overflow-hidden border border-slate-700/50">
+                  <div 
+                    className={`h-full transition-all duration-500 rounded-full ${
+                      item.status === 'optimal' ? 'bg-gradient-to-r from-orange-400 to-orange-600' :
+                      item.status === 'warning' ? 'bg-gradient-to-r from-orange-600 to-red-500' :
+                      'bg-gradient-to-r from-red-600 to-red-800'
+                    }`}
+                    style={{ width: `${item.utilization}%` }}
+                  />
+                </div>
+                <div className="flex justify-end mt-1">
+                  <span className="text-xs font-bold text-orange-500">{Math.round(item.utilization)}% Occupied</span>
                 </div>
               </div>
               
               {/* Stock Info Grid */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: '0.75rem',
-                marginBottom: '1rem'
-              }}>
-                <div style={{
-                  background: '#1e293b',
-                  padding: '0.75rem',
-                  borderRadius: '0.5rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Current Stock</div>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 700 }}>
-                    {item.currentStock.toLocaleString()} T
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-700/30">
+                  <div className="text-[10px] uppercase text-slate-500 font-bold mb-1">Current Stock</div>
+                  <div className="text-lg font-bold text-white">
+                    {item.currentStock.toLocaleString()} <span className="text-xs text-slate-500">T</span>
                   </div>
                 </div>
-                <div style={{
-                  background: '#1e293b',
-                  padding: '0.75rem',
-                  borderRadius: '0.5rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Daily Usage</div>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 700 }}>
-                    {item.dailyConsumption.toLocaleString()} T/day
+                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-700/30">
+                  <div className="text-[10px] uppercase text-slate-500 font-bold mb-1">Daily Usage</div>
+                  <div className="text-lg font-bold text-white">
+                    {item.dailyConsumption.toLocaleString()} <span className="text-xs text-slate-500">T/d</span>
                   </div>
                 </div>
-                <div style={{
-                  background: '#1e293b',
-                  padding: '0.75rem',
-                  borderRadius: '0.5rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Days of Stock</div>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 700, color: daysOfStock < 7 ? '#ef4444' : '#f97316' }}>
-                    {daysOfStock.toFixed(1)} days
+                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-700/30">
+                  <div className="text-[10px] uppercase text-slate-500 font-bold mb-1">Days left</div>
+                  <div className={`text-lg font-bold ${daysOfStock < 7 ? 'text-red-500' : 'text-orange-500'}`}>
+                    {daysOfStock.toFixed(1)} <span className="text-xs text-slate-500">days</span>
                   </div>
                 </div>
-                <div style={{
-                  background: '#1e293b',
-                  padding: '0.75rem',
-                  borderRadius: '0.5rem'
-                }}>
-                  <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>Lead Time</div>
-                  <div style={{ fontSize: '1.125rem', fontWeight: 700 }}>
-                    {item.leadTime} days
+                <div className="bg-slate-900/50 p-3 rounded-xl border border-slate-700/30">
+                  <div className="text-[10px] uppercase text-slate-500 font-bold mb-1">Lead Time</div>
+                  <div className="text-lg font-bold text-white">
+                    {item.leadTime} <span className="text-xs text-slate-500">days</span>
                   </div>
                 </div>
               </div>
               
               {/* Reorder Alert */}
               {item.currentStock < item.reorderPoint && (
-                <div style={{
-                  background: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  borderRadius: '0.5rem',
-                  padding: '0.75rem',
-                  fontSize: '0.875rem',
-                  color: '#fca5a5',
-                  marginBottom: '1rem'
-                }}>
-                  ⚠️ Below reorder point ({item.reorderPoint.toLocaleString()} T)
+                <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-xs text-red-400 mb-4 animate-pulse">
+                  ⚠️ Critical: Below reorder point ({item.reorderPoint.toLocaleString()} T)
                 </div>
               )}
               
-              <div style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: '0.75rem',
-                color: '#94a3b8'
-              }}>
-                <span>Last updated: {new Date(item.lastUpdated).toLocaleTimeString()}</span>
+              <div className="flex justify-between items-center text-[10px] text-slate-500 pt-2 border-t border-slate-700/30">
+                <span>Ref: {item.id}</span>
+                <span>Updated: {new Date(item.lastUpdated).toLocaleTimeString()}</span>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>
     </div>
   );
 }
+
 
 // Orders Tab Component with Destination Column
 function OrdersTab({ orders }: { orders: Order[] }) {
